@@ -87,6 +87,10 @@ export function createApp({ dataDir = path.resolve(process.env.FACTX_DATA_DIR ||
   operations.routes(app,dataDir);
   const staff=roles('ADMIN','HOD','FACULTY'), instructors=roles('ADMIN','FACULTY'), admin=roles('ADMIN');
   registerAcademicManagement({app,db,roles,audit});
+  app.get('/api/faculty-directory',roles('ADMIN','HOD','FACULTY','STUDENT'),(req,res)=>{
+    const rows=db.prepare('SELECT f.*,d.name department FROM faculty_directory f JOIN departments d ON d.id=f.department_id ORDER BY f.name').all();
+    res.json(req.user.role==='ADMIN'?rows:rows.filter(row=>row.department_id===req.user.department_id));
+  });
   registerDepartmentOverview({app,db,roles});
   registerExtensions({app,db,roles,audit,notify});
   registerRisk({app,db,roles});

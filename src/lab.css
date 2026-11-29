@@ -9,3 +9,12 @@
 .fx-cell-tools label{margin:0}.fx-cell-tools .fx-cell-delete{margin-inline-start:auto}
 .fx-cell-output{border-inline-start:3px solid #739a85;padding-inline-start:.75rem}
 .fx-cell-output pre{margin:.4rem 0}
+
+.fx-directory-search{display:flex;align-items:center;gap:.6rem;max-width:34rem;margin:1rem 0}
+.fx-directory-search input{width:100%}
+.fx-directory-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,19rem),1fr));gap:1rem}
+.fx-directory-card{display:flex;gap:1rem;align-items:flex-start;padding:1rem;border:1px solid var(--line,#d5dfd7);border-radius:1rem;background:var(--surface,#fff);min-width:0}
+.fx-directory-card>img,.fx-directory-avatar{width:4rem;height:4rem;flex:0 0 4rem;border-radius:50%;object-fit:cover;background:var(--surface-muted,#edf2ec)}
+.fx-directory-avatar{display:grid;place-items:center;color:var(--muted,#597064)}
+.fx-directory-card h2{font-size:1rem;margin:0 0 .3rem}.fx-directory-card p{margin:.2rem 0 .65rem;color:var(--muted,#597064)}
+.fx-directory-card a{display:flex;align-items:center;gap:.4rem;overflow-wrap:anywhere;margin-top:.4rem}
