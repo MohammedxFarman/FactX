@@ -37,7 +37,8 @@ export function createApp({ dataDir = path.resolve(process.env.FACTX_DATA_DIR ||
   initWriteSafety(db);
   const operations=createOperations(db),accounts=createAccounts({db,sendMail});
   const write=handler=>atomicWrite(db,handler);
-  const accountUser=user=>({...publicUser(user),verificationRequired:accounts.verificationRequired(user)});
+  const studentPortal=owner=>owner.role==='ADMIN'&&db.prepare("SELECT u.* FROM dual_portal_account link JOIN users u ON u.id=link.student_id WHERE link.admin_id=? AND u.role='STUDENT' AND u.active=1").get(owner.id);
+  const accountUser=(user,owner=user)=>({...publicUser(user),email:owner.email,verificationRequired:accounts.verificationRequired(owner),canSwitchPortal:!!studentPortal(owner)});
   const uploads = path.join(dataDir, 'uploads'); mkdirSync(uploads, { recursive: true });
   const upload = multer({ dest: uploads, limits: { fileSize: 10 * 1024 * 1024, files: 1 }, fileFilter: (_req, file, cb) => cb(null, ['application/pdf','image/png','image/jpeg','text/plain'].includes(file.mimetype)) });
   app.disable('x-powered-by');
@@ -55,7 +56,7 @@ export function createApp({ dataDir = path.resolve(process.env.FACTX_DATA_DIR ||
   app.get('/api/health',(_req,res)=>res.json({ok:true,name:'FactX'}));
   app.get('/api/auth/status',(req,res)=>{const token=req.headers.cookie?.split(';').map(s=>s.trim()).find(s=>s.startsWith('factx_session='))?.slice(14);res.json({needsSetup:!db.prepare('SELECT id FROM users LIMIT 1').get(),authenticated:!!(token&&db.prepare('SELECT s.user_id FROM sessions s JOIN users u ON u.id=s.user_id WHERE token_hash=? AND expires_at>? AND u.active=1').get(digest(token),Date.now()))});});
   app.post('/api/auth/setup',write((req,res)=>{ if(db.prepare('SELECT id FROM users LIMIT 1').get()) fail(409,'Setup is already complete.'); const v=z.object({name:text,email:z.string().email(),password:z.string().min(12).max(128),token:text}).parse(req.body); if(digest(v.token)!==digest(setupToken)) fail(403,'Use the setup token printed in the server terminal.'); const uid=id(); db.prepare("INSERT INTO users(id,name,email,password_hash,role,created_at) VALUES(?,?,?,?,'ADMIN',?)").run(uid,v.name,v.email.toLowerCase(),hashPassword(v.password),now()); const user=db.prepare('SELECT * FROM users WHERE id=?').get(uid); issueSession(user,res); audit(user,'setup.completed','users',uid); res.status(201).json(accountUser(user)); }));
-  app.post('/api/auth/login',(req,res)=>{ const v=z.object({email:z.string().trim().email().transform(value=>value.toLowerCase()),password:z.string().max(128)}).parse(req.body); const user=db.prepare('SELECT * FROM users WHERE email=?').get(v.email); const dummy='00000000000000000000000000000000:'+'00'.repeat(64); const valid=verifyPassword(v.password,user?.password_hash || dummy); if(!user || !valid || !user.active) fail(401,'Email or password is incorrect, or your account is disabled.'); issueSession(user,res); audit(user,'auth.login','users',user.id); res.json(accountUser(user)); });
+  app.post('/api/auth/login',(req,res)=>{ const v=z.object({email:z.string().trim().email().transform(value=>value.toLowerCase()),password:z.string().max(128)}).parse(req.body); const user=db.prepare('SELECT * FROM users WHERE email=?').get(v.email); const dummy='00000000000000000000000000000000:'+'00'.repeat(64); const valid=verifyPassword(v.password,user?.password_hash || dummy); if(!user || !valid || !user.active || db.prepare('SELECT 1 FROM dual_portal_account WHERE student_id=?').get(user.id)) fail(401,'Email or password is incorrect, or your account is disabled.'); issueSession(user,res); audit(user,'auth.login','users',user.id); res.json(accountUser(user)); });
   app.use('/api',(req,_res,next)=>{ const token=req.headers.cookie?.split(';').map(s=>s.trim()).find(s=>s.startsWith('factx_session='))?.slice(14); if(!token) return next(Object.assign(new Error('Please sign in to continue.'),{status:401})); const user=db.prepare('SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>? AND u.active=1').get(digest(token),Date.now()); if(!user) return next(Object.assign(new Error('Your session has expired. Please sign in again.'),{status:401})); req.user=user; req.scope=scopes(db,user); req.token=token; next(); });
   const roles = (...allowed) => (req,_res,next) => allowed.includes(req.user.role)?next():next(Object.assign(new Error('You do not have permission for this action.'),{status:403}));
   app.use('/api',rateLimit(db,{name:'api',max:1200,windowMs:60000}));
@@ -63,6 +64,26 @@ export function createApp({ dataDir = path.resolve(process.env.FACTX_DATA_DIR ||
   app.use('/api',(req,res,next)=>req.method==='POST'&&(/^(\/assistant|\/assessment-studio\/generate)/.test(req.path)||/\/(run|demo|submit|index)$/.test(req.path))?expensiveLimit(req,res,next):next());
   accounts.protectedRoutes(app);
   app.use('/api',accounts.verificationGate);
+  app.use('/api',(req,_res,next)=>{
+    req.loginOwner=req.user;
+    if(db.prepare('SELECT 1 FROM student_portal_sessions WHERE token_hash=?').get(digest(req.token))){
+      const student=studentPortal(req.loginOwner);
+      if(!student)return next(Object.assign(new Error('Student portal access is unavailable. Sign in again.'),{status:403}));
+      req.user={...student,email:req.loginOwner.email};
+      req.scope=scopes(db,req.user);
+    }
+    next();
+  });
+  app.post('/api/auth/portal',write((req,res)=>{
+    const student=studentPortal(req.loginOwner);
+    if(!student)fail(403,'This login has one portal.');
+    const {role}=z.object({role:z.enum(['ADMIN','STUDENT'])}).strict().parse(req.body);
+    const tokenHash=digest(req.token);
+    if(role==='STUDENT')db.prepare('INSERT OR IGNORE INTO student_portal_sessions VALUES(?)').run(tokenHash);
+    else db.prepare('DELETE FROM student_portal_sessions WHERE token_hash=?').run(tokenHash);
+    audit(req.loginOwner,'auth.portal_switched','users',role==='STUDENT'?student.id:req.loginOwner.id,{role});
+    res.json(accountUser(role==='STUDENT'?student:req.loginOwner,req.loginOwner));
+  }));
   operations.routes(app,dataDir);
   const staff=roles('ADMIN','HOD','FACULTY'), instructors=roles('ADMIN','FACULTY'), admin=roles('ADMIN');
   registerAcademicManagement({app,db,roles,audit});
@@ -82,7 +103,7 @@ export function createApp({ dataDir = path.resolve(process.env.FACTX_DATA_DIR ||
   registerLabPractice({app,db,roles,activityFor});
   registerAssessmentStudio({app,db,roles,audit,notify,needClass,activityFor});
   const cleanActivity=(a,user)=>{const config=JSON.parse(a.config); if(user.role==='STUDENT'){ delete config.testCases; delete config.facultyNotes; if(config.questions){const selected=personalizedQuestions(config.questions,user.id,a.id,config.questionCount);if(config.studio&&config.questionCount)config.tasks=selected.map(q=>config.tasks[q.taskIndex]);config.questions=selected.map(({answer,...q})=>q);} } return {...a,config};};
-  app.get('/api/auth/me',(req,res)=>res.json(accountUser(req.user)));
+  app.get('/api/auth/me',(req,res)=>res.json(accountUser(req.user,req.loginOwner)));
   app.post('/api/auth/logout',(req,res)=>{db.prepare('DELETE FROM sessions WHERE token_hash=?').run(digest(req.token));res.clearCookie('factx_session',{path:'/'});audit(req.user,'auth.logout','users',req.user.id);res.json({ok:true});});
   app.get('/api/catalog',(req,res)=>{const all=req.user.role==='ADMIN',dept=req.user.department_id; res.json({institutionName:JSON.parse(db.prepare('SELECT value FROM institution_settings WHERE key=?').get('institutionName')?.value||'"Academic workspace"'),departments:all?db.prepare('SELECT * FROM departments ORDER BY name').all():db.prepare('SELECT * FROM departments WHERE id=?').all(dept),classes:req.scope.classes(),subjects:all?db.prepare('SELECT * FROM subjects ORDER BY name').all():db.prepare('SELECT * FROM subjects WHERE department_id=?').all(dept),teachingAssignments:db.prepare('SELECT t.*,u.name faculty_name,c.name class_name,s.name subject_name FROM teaching_assignments t JOIN users u ON u.id=t.faculty_id JOIN classes c ON c.id=t.class_id JOIN subjects s ON s.id=t.subject_id').all().filter(t=>req.scope.canClass(t.class_id))});});
   app.post('/api/departments',admin,write((req,res)=>{const v=z.object({name:text,code:text}).parse(req.body),uid=id();db.prepare('INSERT INTO departments VALUES(?,?,?)').run(uid,v.name,v.code);audit(req.user,'department.created','departments',uid);res.status(201).json({id:uid});}));

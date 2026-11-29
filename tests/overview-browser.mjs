@@ -59,6 +59,28 @@ try {
  await expect(faculty.getByRole('button',{name:/Support fixture 5.*Review assessment performance/})).toBeVisible();
  await faculty.getByRole('button',{name:/Alex Student.*attendance routine/}).click();
  await faculty.getByRole('dialog',{name:'The complete student story'}).waitFor();
+ await page.setViewportSize({width:1440,height:1000});
+ assert.equal((await page.request.post(test.base+'/api/auth/portal',{data:{role:'STUDENT'}})).status(),403);
+ const ordinary=await browser.newContext();
+ await ordinary.request.post(test.base+'/api/auth/login',{data:{email:'student@redesign.invalid',password:test.password}});
+ assert.equal((await ordinary.request.post(test.base+'/api/auth/portal',{data:{role:'ADMIN'}})).status(),403);
+ await ordinary.close();
+ const owner=test.db.prepare("SELECT id FROM users WHERE role='ADMIN'").get();
+ test.db.prepare('INSERT INTO dual_portal_account VALUES(1,?,?)').run(owner.id,test.student.id);
+ await page.reload();await home();
+ const switchTo=async role=>{
+   await page.locator('.workspace-chip').click();
+   await page.getByRole('menuitem',{name:`Switch to ${role} portal`}).click();
+   await page.waitForFunction(role=>document.querySelector('.workspace-label small')?.textContent.toLowerCase().includes(role),role);
+ };
+ await switchTo('student');
+ const me=await (await page.request.get(test.base+'/api/auth/me')).json();
+ assert.equal(me.id,test.student.id);
+ assert.equal(me.email,'admin@redesign.invalid');
+ assert.equal((await page.request.get(test.base+'/api/academics/credentials.csv?program=BTECH&role=STUDENT')).status(),403);
+ assert.equal((await faculty.request.post(test.base+'/api/auth/portal',{data:{role:'ADMIN'}})).status(),403);
+ await switchTo('admin');
+ assert.equal((await (await page.request.get(test.base+'/api/auth/me')).json()).id,owner.id);
  assert.deepEqual(errors,[]);
  console.log('PASS: six keyboard links at four viewport sizes, live inbox count and schedule, empty states, dark palette, no overflow or browser errors.');
 } finally {await browser.close();await test.close();}
