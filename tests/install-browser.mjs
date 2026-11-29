@@ -33,7 +33,7 @@ try{
  assert.deepEqual(await workspace.evaluate(()=>({node:typeof window.require,bridge:typeof window.factxSetup})),{node:'undefined',bridge:'undefined'});
  const preferences=await desktop.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().find(w=>!w.webContents.getURL().startsWith('file:')).webContents.getLastWebPreferences());
  assert.equal(preferences.sandbox,true);assert.equal(preferences.contextIsolation,true);assert.equal(preferences.nodeIntegration,false);
- await workspace.getByLabel('Institutional email').fill('student@redesign.invalid');await workspace.getByLabel('Password',{exact:true}).fill(f.password);await workspace.getByRole('button',{name:'Sign in to FactX'}).click();await workspace.getByText('Database connected',{exact:false}).waitFor();
+ await workspace.getByLabel('Institutional email').fill('student@redesign.invalid');await workspace.getByLabel('Password',{exact:true}).fill(f.password);await workspace.getByRole('button',{name:'Sign in to FactX'}).click();await workspace.getByRole('heading',{name:'Quick Access',exact:true}).waitFor();
  await workspace.evaluate(()=>{location.href='https://example.com';});assert.ok(workspace.url().startsWith(f.base));
  console.log('Phone installation, private-cache policy, offline recovery and isolated Windows client passed.');
 }finally{

@@ -7,6 +7,7 @@ COPY src ./src
 COPY server/lab-environment.js ./server/lab-environment.js
 COPY public ./public
 COPY scripts/build-app-icons.mjs ./scripts/build-app-icons.mjs
+COPY scripts/build-frontend.mjs ./scripts/build-frontend.mjs
 RUN npm run build
 
 FROM node:22-bookworm-slim AS runtime

@@ -14,4 +14,5 @@ public/app-icons/
 !server/**
 !scripts/
 !scripts/build-app-icons.mjs
+!scripts/build-frontend.mjs
 !scripts/check-integrations.mjs

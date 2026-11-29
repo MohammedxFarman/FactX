@@ -8,7 +8,7 @@ const root=fileURLToPath(new URL('../',import.meta.url));
 const desktop=path.join(root,'desktop');
 // Stage outside OneDrive: synced directories can lock Electron's unpack/rename.
 const staging=mkdtempSync(path.join(tmpdir(),'factx-package-'));
-const result=spawnSync(process.execPath,[path.join(desktop,'node_modules/electron-builder/cli.js'),'--win','zip','--x64',`--config.directories.output=${staging}`],{cwd:desktop,stdio:'inherit',windowsHide:true});
+const result=spawnSync(process.execPath,[path.join(desktop,'node_modules/electron-builder/cli.js'),'--win','zip','--x64',`--config.electronDist=${path.join(desktop,'node_modules/electron/dist')}`,`--config.directories.output=${staging}`],{cwd:desktop,stdio:'inherit',windowsHide:true});
 if(result.error)throw result.error;
 if(result.status!==0)process.exit(result.status||1);
 const require=createRequire(path.join(desktop,'package.json'));
