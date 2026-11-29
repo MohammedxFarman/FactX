@@ -13,6 +13,11 @@ const ai = createServer(async (request, response) => {
   const chunks = [];
   for await (const chunk of request) chunks.push(chunk);
   const body = JSON.parse(Buffer.concat(chunks));
+  if (body.model === 'test-vision' && !body.messages.at(-1).content.includes('Within this request')) {
+    response.writeHead(200, { 'Content-Type': 'application/json' });
+    response.end(JSON.stringify({done_reason:'length', message:{content:'{"rows":['}}));
+    return;
+  }
   const content = body.model === 'test-chat' ? 'You can access one class [W1].' : JSON.stringify({ rows: [extracted, extracted] });
   response.writeHead(200, { 'Content-Type': 'application/json' });
   response.end(JSON.stringify({ message: { content } }));

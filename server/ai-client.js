@@ -64,7 +64,7 @@ export async function aiChat({ model, messages, signal, temperature = 0.1, maxTo
   try { result = await response.json(); } catch { fail(502, 'The AI service returned an invalid response.'); }
   const message = provider === 'openrouter' ? result.choices?.[0]?.message : result.message;
   if (message?.tool_calls?.length) fail(502, 'The model returned an unsupported action.');
-  if ((result.choices?.[0]?.finish_reason || result.done_reason) === 'length') fail(502, 'The model reached its output limit. Try a smaller request.');
+  if ((result.choices?.[0]?.finish_reason || result.done_reason) === 'length') throw Object.assign(new Error('The model reached its output limit. Try a smaller request.'), { status: 502, code: 'AI_OUTPUT_LIMIT' });
   const content = provider === 'openrouter' ? result.choices?.[0]?.message?.content : result.message?.content;
   if (typeof content !== 'string') fail(502, 'The AI service returned no usable message.');
   if (content.length > 500000) fail(502, 'The AI response exceeded the allowed size.');

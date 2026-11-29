@@ -25,6 +25,14 @@ export function TimetableAssistant({ api, ui, onClose, onSaved }) {
     return () => { mounted = false; document.body.style.overflow = overflow; previousFocus?.focus(); };
   }, [api]);
 
+  const [elapsed, setElapsed] = useState(0);
+  useEffect(() => {
+    if (busy !== 'upload') return;
+    const start = Date.now();
+    const timer = setInterval(() => setElapsed(Math.floor((Date.now() - start) / 1000)), 1000);
+    return () => clearInterval(timer);
+  }, [busy]);
+
   const close = () => {
     if (busy) return;
     if (dirty) { setError('Save your corrections before closing, or reload the saved draft to discard them.'); return; }
@@ -53,6 +61,7 @@ export function TimetableAssistant({ api, ui, onClose, onSaved }) {
     event.preventDefault();
     if (!file) return;
     if (file.size > (status?.limits.bytes || 10 * 1024 * 1024)) { setError('File exceeds the 10 MB limit.'); return; }
+    setElapsed(0);
     return run('upload', async () => {
       const body = new FormData(); body.append('file', file); body.append('instruction', instruction.trim() || defaultInstruction);
       acceptDraft(await api('/assistant/timetable/drafts', { method: 'POST', body }));
@@ -93,7 +102,11 @@ export function TimetableAssistant({ api, ui, onClose, onSaved }) {
           <input aria-label="Timetable file" type="file" disabled={!!busy} accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" onChange={event => setFile(event.target.files?.[0] || null)} required/>
           <p>{file ? file.name : 'Maximum 10 MB · up to 8 PDF pages'}</p></div>
           <Field label="What should the agent do?"><textarea disabled={!!busy} value={instruction} onChange={event => setInstruction(event.target.value)} maxLength={2000} rows={3} placeholder="Extract Monday’s timetable for my assigned classes."/></Field>
-          {busy === 'upload' && <p className="timetable-status" role="status">Extraction can take several minutes, especially for images and scanned PDFs.</p>}
+          {busy === 'upload' && <div className="timetable-status">
+            <strong role="status">Preparing your draft{status?.provider && (status.provider === 'openrouter' ? ' with OpenRouter' : ' with Ollama')}...</strong>
+            <progress aria-label="Timetable extraction in progress" style={{display:'block',width:'100%',margin:'0.6em 0'}}/>
+            <span>{Math.floor(elapsed / 60)}m {elapsed % 60}s elapsed. Waiting for extracted sessions. Long responses may be retried in smaller groups.</span>
+          </div>}
           <div className="timetable-agent-actions"><Button type="submit" disabled={!!busy || !file} icon={busy === 'upload' ? LoaderCircle : Sparkles}>{busy === 'upload' ? 'Reading timetable…' : 'Read and prepare draft'}</Button></div>
         </form>
         {drafts.length > 0 && <section className="timetable-saved" aria-label="Saved timetable drafts"><h3>Saved drafts and imports</h3><p>Continue a saved review or inspect sessions already added.</p>
