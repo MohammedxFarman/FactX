@@ -2,17 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { aiChat, aiEmbed, aiModel } from '../server/ai-client.js';
 
-test('general chat uses the Google key and endpoint with OpenRouter configured', async t => {
+test('general chat uses the Groq key and endpoint with OpenRouter configured', async t => {
   t.mock.method(globalThis, 'fetch', async (url, options) => {
-    assert.equal(url, 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions');
-    assert.equal(options.headers.Authorization, 'Bearer google-fixture');
-    assert.equal(JSON.parse(options.body).model, 'gemini-3.1-flash-lite');
+    assert.equal(url, 'https://api.groq.com/openai/v1/chat/completions');
+    assert.equal(options.headers.Authorization, 'Bearer groq-fixture');
+    assert.equal(JSON.parse(options.body).model, 'openai/gpt-oss-20b');
     return Response.json({choices:[{message:{content:'Hello'},finish_reason:'stop'}]});
   });
-  const previous = process.env.GEMINI_API_KEY;
-  process.env.GEMINI_API_KEY = 'google-fixture';
-  t.after(() => { if (previous === undefined) delete process.env.GEMINI_API_KEY; else process.env.GEMINI_API_KEY = previous; });
-  const reply = await aiChat({ provider:'gemini', model:'gemini-3.1-flash-lite', messages:[{role:'user',content:'Hi'}] });
+  const previous = process.env.GROQ_API_KEY;
+  process.env.GROQ_API_KEY = 'groq-fixture';
+  t.after(() => { if (previous === undefined) delete process.env.GROQ_API_KEY; else process.env.GROQ_API_KEY = previous; });
+  const reply = await aiChat({ provider:'groq', model:'openai/gpt-oss-20b', messages:[{role:'user',content:'Hi'}] });
   assert.equal(reply.content, 'Hello');
 });
 

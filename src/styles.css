@@ -146,3 +146,8 @@
 .timetable-row-error svg{flex-shrink:0;margin-top:1px}
 @media(max-width:800px){.timetable-row-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.timetable-backdrop{padding:0}.timetable-agent{max-height:100dvh;border-radius:0;border-width:0}.timetable-agent>header{padding:20px}.timetable-upload-form,.timetable-draft{padding:20px}.timetable-draft-summary{flex-direction:column}.timetable-row-fields{grid-template-columns:1fr}.timetable-row-heading{flex-direction:column}.timetable-row-heading small{max-width:100%;text-align:left}}
+
+.assistant-conversation { display: grid; gap: 6px; padding: 12px 20px; border-bottom: 1px solid var(--line); font-size: 13px; }
+.assistant-conversation select { width: 100%; min-width: 0; }
+.assistant-panel .assistant-input textarea { flex: 1; min-width: 0; }
+.assistant-panel .assistant-input .icon-button { flex-shrink: 0; }

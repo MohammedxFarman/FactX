@@ -107,7 +107,7 @@ export function createApp({ dataDir = path.resolve(process.env.FACTX_DATA_DIR ||
         message: z.string().trim().min(1).max(2000),
         history: z.array(z.object({ role: z.enum(['user','assistant']), content: z.string().max(12000) })).max(8).default([])
       }).parse(req.body);
-      const result = await aiChat({ provider: 'gemini', model: process.env.GEMINI_CHAT_MODEL || 'gemini-3.1-flash-lite', maxTokens: 1000,
+      const result = await aiChat({ provider: 'groq', model: process.env.GROQ_CHAT_MODEL || 'openai/gpt-oss-20b', maxTokens: 1000,
         messages: [{ role:'system', content:'You are the FactX general chat companion. Give concise, helpful answers. You have no access to school records or tools.' }, ...history, {role:'user',content:message}] });
       return res.json({ answer: result.content, mode:'general', sources:[] });
     }

@@ -32,10 +32,10 @@ function openRouterMessages(messages) {
 
 export async function aiChat({ model, messages, signal, temperature = 0.1, maxTokens = 4000, jsonSchema, preferFastFreeProvider = false, provider = aiProvider() }) {
   const compatible = provider !== 'ollama';
-  const url = provider === 'gemini' ? 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions' : provider === 'openrouter'
+  const url = provider === 'groq' ? 'https://api.groq.com/openai/v1/chat/completions' : provider === 'openrouter'
     ? 'https://openrouter.ai/api/v1/chat/completions'
     : `${(process.env.OLLAMA_URL || '').replace(/\/$/, '')}/api/chat`;
-  const key = provider === 'gemini' ? process.env.GEMINI_API_KEY : provider === 'openrouter' ? process.env.OPENROUTER_API_KEY : process.env.OLLAMA_API_KEY;
+  const key = provider === 'groq' ? process.env.GROQ_API_KEY : provider === 'openrouter' ? process.env.OPENROUTER_API_KEY : process.env.OLLAMA_API_KEY;
   if (!model || compatible && !key || provider === 'ollama' && !process.env.OLLAMA_URL) {
     fail(503, 'Configure the selected AI provider, API key, and model before using this feature.');
   }
@@ -56,6 +56,12 @@ export async function aiChat({ model, messages, signal, temperature = 0.1, maxTo
     fail(503, 'The configured AI service is unavailable.');
   }
   if (!response.ok) {
+    if (provider === 'groq') {
+      if (response.status === 401 || response.status === 403) fail(503, 'Groq denied access. Check GROQ_API_KEY and model access in your Groq project.');
+      if (response.status === 429) fail(429, 'Groq reached its usage limit. Wait a moment and try again, or check your Groq project limits.');
+      if (response.status === 404 || response.status === 400) fail(503, 'Groq rejected the chat request. Check that GROQ_CHAT_MODEL is available for your key.');
+      fail(503, 'Groq could not complete this chat request (HTTP ' + response.status + '). Try again shortly.');
+    }
     if (response.status === 429) fail(429, 'AI request limit reached. Try again later or check the provider quota.');
     if (response.status === 401 || response.status === 403) fail(503, 'The AI provider rejected access. Check the server API key and model permissions.');
     if (response.status === 402) fail(503, 'The AI provider requires credits for this request.');
