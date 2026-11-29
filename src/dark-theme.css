@@ -79,7 +79,11 @@
 
 :root[data-theme=dark] :is(.text-button,.panel-bottom-link,.knowledge-result>a,
   .source-link,.welcome-banner button,.fx-home-hero button,.big-star,
-  .suggestion>span,.workspace-option,.workspace-option small) { color: var(--accent); }
+  .suggestion>span) { color: var(--accent); }
+:root[data-theme=dark] .workspace-option { background: var(--surface-2); color: var(--ink); }
+:root[data-theme=dark] :is(.workspace-menu-caption,.workspace-option small) { color: var(--muted); }
+:root[data-theme=dark] .workspace-option:is(:hover,:focus-visible) { background: var(--accent-soft); }
+:root[data-theme=dark] .workspace-option:focus-visible { outline-color: var(--accent); }
 :root[data-theme=dark] :is(input,textarea)::placeholder { color: var(--muted); opacity: 1; }
 :root[data-theme=dark] .search-input input::placeholder { color: var(--muted); }
 :root[data-theme=dark] input[type=file]::file-selector-button {
