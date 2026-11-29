@@ -81,7 +81,7 @@ function checkPixels(width, height) {
   if (!(width > 0 && height > 0) || width > 16000 || height > 16000 || width * height > limits.pixelsPerImage) fail(400, 'Each image must contain no more than 12 million pixels and have dimensions below 16,000 pixels.');
 }
 
-export async function documentContent(file) {
+export async function documentContent(file, { renderAllPages = false } = {}) {
   if (!file?.buffer?.length) fail(400, 'Upload a PDF, PNG or JPEG timetable.');
   if (file.buffer.length > limits.bytes) fail(400, 'File exceeds the 10 MB limit.');
   if (['image/png', 'image/jpeg'].includes(file.mimetype)) {
@@ -106,7 +106,7 @@ export async function documentContent(file) {
       const page = await pdf.getPage(index);
       const content = await page.getTextContent();
       const pageText = content.items.map(item => (item.str || '') + (item.hasEOL ? '\n' : ' ')).join('');
-      if (pageText.trim().length >= 30) text += `\nPAGE ${index}\n${pageText}`;
+      if (!renderAllPages && pageText.trim().length >= 30) text += `\nPAGE ${index}\n${pageText}`;
       else {
         const viewport = page.getViewport({ scale: 1.5 });
         const width = Math.ceil(viewport.width), height = Math.ceil(viewport.height);
@@ -217,6 +217,12 @@ async function extractRows(file, instruction) {
     }
   }
   const extracted = await extractInBatches(model, text, images, instruction, signal);
+  // Plain text can lose the relationship between weekday rows and time columns.
+  if (!vision && !extracted.length && aiConfigured('vision')) {
+    const rendered = await documentContent(file, { renderAllPages: true });
+    const rows = await extractInBatches(aiModel('vision'), rendered.text, rendered.images, instruction, signal);
+    return { extracted: rows, pages, extractionMode: 'vision' };
+  }
   return { extracted, pages, extractionMode: vision ? 'vision' : 'text_pdf' };
 }
 

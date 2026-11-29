@@ -74,7 +74,10 @@ export function TimetableAssistant({ api, ui, onClose, onSaved }) {
     acceptDraft(await api('/assistant/timetable/drafts/' + draft.id + '/commit', { method: 'POST', body: { confirm: true, revision: draft.revision } }));
     onSaved?.();
   });
-  const startUpload = () => { setDraft(null); setFile(null); setError(''); };
+  const startUpload = () => {
+    if (dirty && !window.confirm('Discard your unsaved corrections and return to uploads?')) return;
+    setDirty(false); setDraft(null); setFile(null); setError('');
+  };
   const issueFor = (index, field) => draft.issues.filter(issue => issue.index === index && issue.field === field).map(issue => issue.message).join(' ');
   const locked = !!busy || draft?.status === 'committed';
 
@@ -116,7 +119,7 @@ export function TimetableAssistant({ api, ui, onClose, onSaved }) {
       </> : <div className="timetable-draft">
         <div className="timetable-draft-summary"><div><Badge tone={draft.status === 'committed' ? 'green' : 'orange'}>{draft.status === 'committed' ? 'Added to timetable' : dirty ? 'Unsaved corrections' : 'Review required'}</Badge>
           <h3>{dirty ? 'Save your corrections to check assignments, times, and conflicts.' : draft.summary}</h3><p>{draft.filename} · {draft.extractionMode === 'text_pdf' ? 'Text PDF extraction' : 'Image extraction'} · {draft.pages || 1} page(s)</p></div>
-          <Button variant="ghost" disabled={!!busy || dirty} onClick={startUpload}>Back to uploads</Button></div>
+          <Button variant="ghost" disabled={!!busy} onClick={startUpload}>Back to uploads</Button></div>
         <div className="timetable-review-note"><ShieldCheck size={17}/><span>Check every session against your original document. Only sessions matching your authorized teaching assignments can be added.</span></div>
         <div className="timetable-rows">{draft.rows.map((row, index) => <article className="timetable-row" key={index} aria-label={`Session ${index + 1}`}>
           <div className="timetable-row-heading"><strong>Session {index + 1}</strong>{row.source_text && <small>{row.source_text}</small>}

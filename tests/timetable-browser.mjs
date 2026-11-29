@@ -70,6 +70,13 @@ try {
   await dialog.getByText(/This session overlaps row 1/).waitFor();
   assert.equal(await dialog.getByRole('button', { name: 'Confirm and add sessions' }).isDisabled(), true);
   await dialog.getByRole('button', { name: 'Remove session 2' }).click();
+  page.once('dialog', prompt => prompt.dismiss());
+  await dialog.getByRole('button', { name: 'Back to uploads' }).click();
+  await dialog.getByText('Unsaved corrections', { exact: true }).waitFor();
+  page.once('dialog', prompt => prompt.accept());
+  await dialog.getByRole('button', { name: 'Back to uploads' }).click();
+  await dialog.getByRole('button', { name: 'Resume review.png', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Remove session 2' }).click();
   await dialog.getByRole('button', { name: 'Add session', exact: true }).click();
   const added = dialog.getByRole('article', { name: 'Session 2', exact: true });
   await added.getByLabel('Class', { exact: true }).selectOption(classroom.id);
