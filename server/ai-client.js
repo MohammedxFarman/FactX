@@ -30,7 +30,7 @@ function openRouterMessages(messages) {
   }));
 }
 
-export async function aiChat({ model, messages, signal, temperature = 0.1, maxTokens = 4000, jsonSchema }) {
+export async function aiChat({ model, messages, signal, temperature = 0.1, maxTokens = 4000, jsonSchema, preferFastFreeProvider = false }) {
   const provider = aiProvider();
   const url = provider === 'openrouter'
     ? 'https://openrouter.ai/api/v1/chat/completions'
@@ -42,6 +42,8 @@ export async function aiChat({ model, messages, signal, temperature = 0.1, maxTo
   const isJson = Boolean(jsonSchema);
   const body = provider === 'openrouter'
     ? { model, messages: openRouterMessages(messages), temperature, max_tokens: maxTokens,
+        ...(preferFastFreeProvider && (model === 'openrouter/free' || model.endsWith(':free'))
+          ? { provider: { sort: 'throughput', max_price: { prompt: 0, completion: 0 } } } : {}),
         ...(isJson ? { response_format: jsonSchema === 'json' ? { type: 'json_object' } : { type: 'json_schema', json_schema: { name: 'factx_result', strict: true, schema: jsonSchema } } } : {}) }
     : { model, messages, stream: false, ...(isJson ? { format: jsonSchema } : {}), options: { temperature, num_predict: maxTokens } };
   let response;
