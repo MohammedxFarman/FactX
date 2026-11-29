@@ -6,6 +6,10 @@ From `D:\Finalyr`, run `npm run verify` (or `npm run verify:all` to include the 
 
 Copy `.env.example` to `.env` if it does not already exist. Keep `.env` and `data/` private. Restart `npm start` after changing configuration. Test runners do not load `.env`; run them without externally injected production service variables.
 
+## OpenRouter on Render
+
+In the FactX service environment settings, set `AI_PROVIDER=openrouter`, `OPENROUTER_CHAT_MODEL=openrouter/free` and `OPENROUTER_API_KEY` to your private key. Save and deploy. The server sends assistant context and uploaded timetable or assessment content to OpenRouter. Try a sample document first. Images use the chat model unless you set `OPENROUTER_VISION_MODEL`. For semantic document retrieval, set `OPENROUTER_EMBED_MODEL` to an embedding model ID and index your documents again. Free routing depends on available models and quota.
+
 ## Document AI
 
 Use an institution-managed Ollama-compatible service with an installed chat model and embedding model. Add a vision model when faculty will upload image or scanned-PDF timetables. Set these values in `.env` to match that service:

@@ -51,10 +51,23 @@ async function checkModels(name, keys, readyDetail) {
       : readyDetail);
   } catch (error) { report(name, 'ERROR', error instanceof TypeError ? 'Cannot reach the service; check URL, network and credentials.' : error.message); }
 }
+if (process.env.AI_PROVIDER === 'openrouter') {
+  try {
+    if (!process.env.OPENROUTER_API_KEY) throw new Error('Set OPENROUTER_API_KEY.');
+    await get('https://openrouter.ai/api/v1', '/key', {Authorization: 'Bearer ' + process.env.OPENROUTER_API_KEY});
+    const chat = process.env.OPENROUTER_CHAT_MODEL;
+    report('Timetable agent', chat ? 'READY' : 'MISSING', chat ? 'OpenRouter authenticated. Verify model capabilities with a sample timetable.' : 'Set OPENROUTER_CHAT_MODEL.');
+    report('Document AI', chat && process.env.OPENROUTER_EMBED_MODEL ? 'READY' : 'MISSING', 'Document retrieval requires chat and embedding model IDs and indexed documents.');
+  } catch (error) {
+    report('OpenRouter', 'ERROR', error.message);
+  }
+} else {
 await checkModels('Document AI', ['OLLAMA_EMBED_MODEL', 'OLLAMA_CHAT_MODEL'],
   'Service reachable and both models listed. Index documents and verify a cited answer before use.');
 await checkModels('Timetable agent', ['OLLAMA_CHAT_MODEL', 'OLLAMA_VISION_MODEL'],
   'Service reachable and chat/vision models listed. Verify text PDF and image extraction with a reviewed timetable.');
+
+}
 
 if (!process.env.JUDGE_URL) report('Code execution', 'MISSING', 'Set JUDGE_URL for a separately hosted Judge0 service; optionally set JUDGE_TOKEN.');
 else {
