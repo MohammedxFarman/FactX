@@ -30,17 +30,17 @@ function openRouterMessages(messages) {
   }));
 }
 
-export async function aiChat({ model, messages, signal, temperature = 0.1, maxTokens = 4000, jsonSchema, preferFastFreeProvider = false }) {
-  const provider = aiProvider();
-  const url = provider === 'openrouter'
+export async function aiChat({ model, messages, signal, temperature = 0.1, maxTokens = 4000, jsonSchema, preferFastFreeProvider = false, provider = aiProvider() }) {
+  const compatible = provider !== 'ollama';
+  const url = provider === 'gemini' ? 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions' : provider === 'openrouter'
     ? 'https://openrouter.ai/api/v1/chat/completions'
     : `${(process.env.OLLAMA_URL || '').replace(/\/$/, '')}/api/chat`;
-  const key = provider === 'openrouter' ? process.env.OPENROUTER_API_KEY : process.env.OLLAMA_API_KEY;
-  if (!model || provider === 'openrouter' && !key || provider === 'ollama' && !process.env.OLLAMA_URL) {
+  const key = provider === 'gemini' ? process.env.GEMINI_API_KEY : provider === 'openrouter' ? process.env.OPENROUTER_API_KEY : process.env.OLLAMA_API_KEY;
+  if (!model || compatible && !key || provider === 'ollama' && !process.env.OLLAMA_URL) {
     fail(503, 'Configure the selected AI provider, API key, and model before using this feature.');
   }
   const isJson = Boolean(jsonSchema);
-  const body = provider === 'openrouter'
+  const body = compatible
     ? { model, messages: openRouterMessages(messages), temperature, max_tokens: maxTokens,
         ...(preferFastFreeProvider && (model === 'openrouter/free' || model.endsWith(':free'))
           ? { provider: { sort: 'throughput', max_price: { prompt: 0, completion: 0 } } } : {}),
@@ -64,10 +64,10 @@ export async function aiChat({ model, messages, signal, temperature = 0.1, maxTo
   }
   let result;
   try { result = await response.json(); } catch { fail(502, 'The AI service returned an invalid response.'); }
-  const message = provider === 'openrouter' ? result.choices?.[0]?.message : result.message;
+  const message = compatible ? result.choices?.[0]?.message : result.message;
   if (message?.tool_calls?.length) fail(502, 'The model returned an unsupported action.');
   if ((result.choices?.[0]?.finish_reason || result.done_reason) === 'length') throw Object.assign(new Error('The model reached its output limit. Try a smaller request.'), { status: 502, code: 'AI_OUTPUT_LIMIT' });
-  const content = provider === 'openrouter' ? result.choices?.[0]?.message?.content : result.message?.content;
+  const content = compatible ? result.choices?.[0]?.message?.content : result.message?.content;
   if (typeof content !== 'string') fail(502, 'The AI service returned no usable message.');
   if (content.length > 500000) fail(502, 'The AI response exceeded the allowed size.');
   return { content };

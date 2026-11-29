@@ -2,6 +2,20 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { aiChat, aiEmbed, aiModel } from '../server/ai-client.js';
 
+test('general chat uses the Google key and endpoint with OpenRouter configured', async t => {
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(url, 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions');
+    assert.equal(options.headers.Authorization, 'Bearer google-fixture');
+    assert.equal(JSON.parse(options.body).model, 'gemini-3.1-flash-lite');
+    return Response.json({choices:[{message:{content:'Hello'},finish_reason:'stop'}]});
+  });
+  const previous = process.env.GEMINI_API_KEY;
+  process.env.GEMINI_API_KEY = 'google-fixture';
+  t.after(() => { if (previous === undefined) delete process.env.GEMINI_API_KEY; else process.env.GEMINI_API_KEY = previous; });
+  const reply = await aiChat({ provider:'gemini', model:'gemini-3.1-flash-lite', messages:[{role:'user',content:'Hi'}] });
+  assert.equal(reply.content, 'Hello');
+});
+
 test('OpenRouter routes schema and image inputs and orders returned embeddings', async t => {
   Object.assign(process.env, {AI_PROVIDER: 'openrouter', OPENROUTER_API_KEY: 'fixture', OPENROUTER_CHAT_MODEL: 'openrouter/free', OPENROUTER_EMBED_MODEL: 'fixture/embed'});
   t.after(() => {

@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { createApp } from '../server/app.js';
 
 const directory = mkdtempSync(path.join(tmpdir(), 'factx-timetable-ui-'));
-const environment = Object.fromEntries(['OLLAMA_URL', 'OLLAMA_CHAT_MODEL', 'OLLAMA_VISION_MODEL'].map(key => [key, process.env[key]]));
+const environment = Object.fromEntries(['GEMINI_API_KEY', 'OLLAMA_URL', 'OLLAMA_CHAT_MODEL', 'OLLAMA_VISION_MODEL'].map(key => [key, process.env[key]]));
 const extracted = { class: 'Review Class', subject: 'Review Subject', faculty: 'Review Faculty', day_of_week: 1, start_time: '09:00', end_time: '10:00', room: 'Room A', source_text: 'Monday 09:00-10:00' };
 const ai = createServer(async (request, response) => {
   const chunks = [];
@@ -23,7 +23,7 @@ const ai = createServer(async (request, response) => {
   response.end(JSON.stringify({ message: { content } }));
 });
 await new Promise(resolve => ai.listen(0, '127.0.0.1', resolve));
-Object.assign(process.env, { OLLAMA_URL: `http://127.0.0.1:${ai.address().port}`, OLLAMA_CHAT_MODEL: 'test-chat', OLLAMA_VISION_MODEL: 'test-vision' });
+Object.assign(process.env, { GEMINI_API_KEY: 'test-only', OLLAMA_URL: `http://127.0.0.1:${ai.address().port}`, OLLAMA_CHAT_MODEL: 'test-chat', OLLAMA_VISION_MODEL: 'test-vision' });
 const { app, db } = createApp({ dataDir: directory, setupToken: 'timetable-ui-setup' });
 const server = await new Promise(resolve => { const listener = app.listen(0, '127.0.0.1', () => resolve(listener)); });
 const base = `http://127.0.0.1:${server.address().port}`, password = 'Timetable-ui-test-password-937';
@@ -57,7 +57,17 @@ try {
   await page.getByRole('heading', { name: 'Quick Access', exact: true }).waitFor();
   await page.locator('aside.sidebar').getByRole('button', { name: 'Timetable', exact: true }).click();
   await page.getByRole('heading', { name: 'Timetable', exact: true }).waitFor();
+  await page.route('**/api/assistant', async route => {
+    if (route.request().postDataJSON()?.mode !== 'general') return route.continue();
+    assert.equal(route.request().postDataJSON().message, 'Hello Gemini');
+    await route.fulfill({json:{answer:'Hello from general chat', mode:'general', sources:[]}});
+  });
   await page.getByRole('button', { name: 'Open assistant', exact: true }).click();
+  await page.getByLabel('Conversation', {exact:true}).selectOption('general');
+  await page.getByLabel('General chat message').fill('Hello Gemini');
+  await page.getByLabel('General chat message').press('Enter');
+  await page.getByText('Hello from general chat', {exact:true}).waitFor();
+  await page.getByLabel('Conversation', {exact:true}).selectOption('records');
   await page.getByRole('button', { name: 'What academic records can I access?' }).click();
   await page.getByText('You can access one class [W1].', { exact: true }).waitFor();
   await page.getByText('W1 Authorized workspace access', { exact: true }).waitFor();

@@ -1,4 +1,4 @@
-import { aiConfigured } from './ai-client.js';
+import { aiChat, aiConfigured } from './ai-client.js';
 import {notebookRuntime} from './notebook-runtime.js';
 import { isNotebookLab, isNotebook, notebookByteLimit } from './lab-environment.js';
 import express from 'express';
@@ -101,7 +101,17 @@ export function createApp({ dataDir = path.resolve(process.env.FACTX_DATA_DIR ||
   const sendReminders=registerCoordination({app,db,roles,audit,notify});
   const answerWithRag=registerRag({app,db,roles,audit,uploads});
   registerAttachments({app,db,roles,upload,uploads,audit});
-  app.post('/api/assistant',async(req,res,next)=>{const {message}=z.object({message:z.string().trim().min(1).max(2000)}).parse(req.body);const answer=await answerWithRag(req,message);if(answer)return res.json(answer);next()});
+  app.post('/api/assistant',async(req,res,next)=>{
+    if (req.body?.mode === 'general') {
+      const { message, history } = z.object({
+        message: z.string().trim().min(1).max(2000),
+        history: z.array(z.object({ role: z.enum(['user','assistant']), content: z.string().max(12000) })).max(8).default([])
+      }).parse(req.body);
+      const result = await aiChat({ provider: 'gemini', model: process.env.GEMINI_CHAT_MODEL || 'gemini-3.1-flash-lite', maxTokens: 1000,
+        messages: [{ role:'system', content:'You are the FactX general chat companion. Give concise, helpful answers. You have no access to school records or tools.' }, ...history, {role:'user',content:message}] });
+      return res.json({ answer: result.content, mode:'general', sources:[] });
+    }
+    const {message}=z.object({message:z.string().trim().min(1).max(2000)}).parse(req.body);const answer=await answerWithRag(req,message);if(answer)return res.json(answer);next()});
   const needStudent=(req,sid)=>{if(!req.scope.canStudent(sid)) fail(404,'Student not found.');};
   const needClass=(req,cid,subject)=>{if(!req.scope.canTeach(cid,subject)) fail(403,'This class or subject is not assigned to you.'); const c=db.prepare('SELECT * FROM classes WHERE id=?').get(cid),s=db.prepare('SELECT * FROM subjects WHERE id=?').get(subject); if(!c||!s||c.department_id!==s.department_id) fail(400,'Choose a subject from the class department.');};
   const activityFor=(req,aid)=>{const a=db.prepare('SELECT a.*,s.name subject_name,c.name class_name FROM activities a JOIN subjects s ON s.id=a.subject_id JOIN classes c ON c.id=a.class_id WHERE a.id=?').get(aid); if(!a||!req.scope.canActivity(a)) fail(404,'Assessment not found.'); return a;};
