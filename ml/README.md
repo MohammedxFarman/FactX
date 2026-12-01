@@ -80,3 +80,20 @@ The importer validates the schema, target-specific subject scope, thresholds, ti
 The assistant can use these reviewed estimates alongside authorized institutional documents through RAG to suggest practical study or faculty follow-up actions. It must describe factors as associations, cite its sources, and keep a faculty member in the review loop. RAG and the timetable upload workflow use LangGraph orchestration; LangChain is only a supporting dependency and is not required for retrieval itself.
 
 Do not load untrusted joblib/pickle files. Restrict access to model directories and exported student features. Use reviewed models for supportive human intervention, never automatic disciplinary or exclusion decisions. LSTM/GRU and clustering remain deferred until an adequate longitudinal dataset and an evaluated use case exist.
+
+## December 1 model checkpoint
+
+All five models below are offline. The live dashboard uses its academic support rules. Each run directory under the local `data/` folder contains an `evaluation.json` report.
+
+| Outcome | Run directory | Result |
+| --- | --- | --- |
+| Next lab absence | `granada-lab-attendance-20261201T154836458866Z` | 70.9% accuracy at a 0.5 threshold across 820 later-cohort sessions. |
+| Assignment deadline missed within 30 days | `oulad-assignment-delay-20261201-205906` | 81.8% accuracy. Caught 247 of 502 missed-deadline cases with 138 false alarms. |
+| Supplied student risk labels | `academic-label-models-20261201-220649` | Two classifiers. Mendeley matched 100% of 288 held-out labels. The other classifier matched 77.3% of 400. Label origins and timing are unverified. |
+| Attempted coding exercise left unsolved | `coding-exercise-20261201-224838` | Spring training, Fall testing. Caught 294 of 538 unsolved exercises with 999 false alarms. Accuracy was 86.8%. Predicting every exercise would be solved achieved 94.3% and caught zero unsolved exercises. |
+
+The OULAD, supplied-label and coding runs include their training scripts. A verified local copy of the four run directories is in `data/session-checkpoint-20261201T172608Z/model-runs.zip`. The private checkpoint also includes the pre-existing dependency diff and recent Git history.
+
+### Resume here
+
+Test hints after a student's first unsuccessful coding attempt. Compare the first-attempt score alone with a model that also uses earlier practice, at the same number of hints. Evaluate on a fresh cohort because the Fall results have already been examined. For local validation of assignment-delay predictions, collect assignment ID, pseudonymous student ID, assignment date, effective deadline and submission time, including assigned work that never received a submission.
