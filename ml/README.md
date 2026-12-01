@@ -2,6 +2,14 @@
 
 FactX keeps model estimates separate from transparent support rules. No model is bundled, predictions are never fabricated, and training never activates a model automatically.
 
+## Lab attendance experiment handoff (2026-12-01)
+
+The [University of Granada dataset](https://doi.org/10.5281/zenodo.23403842) supplied two cohorts for a standalone experiment predicting absence at the next held lab. Training used 803 examples from 73 students in the first cohort. Evaluation used 820 examples from 82 students in the second cohort. Sessions blank for the entire cohort were skipped. Starting after each student's first held session, logistic regression used their absence rate so far, whether they missed the preceding session, and the number of prior held sessions.
+
+On the later cohort, ROC AUC was 0.813 versus 0.810 for the student's historical absence rate alone. The mean predicted probability was 30.9%, while 381 of 820 sessions (46.5%) were missed. The next step before using probabilities in FactX is to evaluate calibration on dated local lab attendance records.
+
+The local run directory `data/granada-lab-attendance-20261201T154836458866Z/` contains `model.json` and `evaluation.json`. Both are kept outside Git. The [Mendeley behavioral dataset](https://doi.org/10.17632/fj67jtpfp8.1) was inspected separately. Its 1,439 student snapshots contain an overall attendance rate and lack the session sequence needed for this outcome.
+
 ## Synthetic pipeline check
 
 To generate an explicitly synthetic dataset and exercise all three candidate
